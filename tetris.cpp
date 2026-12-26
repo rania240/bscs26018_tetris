@@ -74,6 +74,31 @@ void drawPiece(int row, int col){
     drawCell(row + 1, col + 1, 2);
 }
 
+bool canMove(int row, int col){
+
+    if (row < 0 || row + 1 >= 18 ||
+        col < 0 || col + 1 >= 12){
+
+        return false;
+    }
+
+    if (board[row][col] != 0 ||
+        board[row + 1][col] != 0 ||
+        board[row + 1][col + 1] != 0){
+
+        return false;
+    }
+
+    return true;
+}
+
+void lockPiece(int row, int col){
+
+    board[row][col] = 1;
+    board[row + 1][col] = 1;
+    board[row + 1][col + 1] = 1;
+}
+
 int main(){
 
     img.W = 384;
@@ -83,6 +108,8 @@ int main(){
     int col = 5;
 
     double lastFall = 0;
+
+    bool gameOver = false;
 
     drawBoard();
     drawPiece(row, col);
@@ -94,38 +121,83 @@ int main(){
             break;
         }
 
-        if (is_key_pressed(263) && col > 0){
-            col--;
-        }
-
-        if (is_key_pressed(262) && col < 10){
-            col++;
-        }
-
         double now = get_time();
-        double delay = 0.6;
-
-        if (is_key_down(264)){
-            delay = 0.08;
-        }
 
         if (is_key_pressed('R')){
+
+            int i = 0;
+
+            while (i < 18){
+
+                int j = 0;
+
+                while (j < 12){
+
+                    board[i][j] = 0;
+                    j++;
+                }
+
+                i++;
+            }
+
             row = 0;
             col = 5;
             lastFall = now;
+            gameOver = false;
         }
 
-        if (now - lastFall >= delay){
+        if (!gameOver){
 
-            if (row < 16){
-                row++;
+            if (is_key_pressed(263) &&
+                canMove(row, col - 1)){
+
+                col--;
             }
 
-            lastFall = now;
+            if (is_key_pressed(262) &&
+                canMove(row, col + 1)){
+
+                col++;
+            }
+
+            double delay = 0.6;
+
+            if (is_key_down(264)){
+                delay = 0.08;
+            }
+
+            if (now - lastFall >= delay){
+
+                if (canMove(row + 1, col)){
+
+                    row++;
+                }
+
+                else{
+
+                    lockPiece(row, col);
+
+                    row = 0;
+                    col = 5;
+
+                    if (!canMove(row, col)){
+
+                        gameOver = true;
+
+                        cout << "Game Over!" << endl;
+                        cout << "Press R to restart" << endl;
+                    }
+                }
+
+                lastFall = now;
+            }
         }
 
         drawBoard();
-        drawPiece(row, col);
+
+        if (!gameOver){
+            drawPiece(row, col);
+        }
     }
 
     return 0;
