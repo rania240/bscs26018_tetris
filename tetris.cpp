@@ -67,12 +67,25 @@ void drawBoard(){
     }
 }
 
+void drawPiece(int row, int col){
+
+    drawCell(row, col, 2);
+    drawCell(row + 1, col, 2);
+    drawCell(row + 1, col + 1, 2);
+}
+
 int main(){
 
     img.W = 384;
     img.H = 576;
 
+    int row = 0;
+    int col = 5;
+
+    double lastFall = 0;
+
     drawBoard();
+    drawPiece(row, col);
 
     while (display(img, 60)){
 
@@ -80,6 +93,39 @@ int main(){
             close_display();
             break;
         }
+
+        if (is_key_pressed(263) && col > 0){
+            col--;
+        }
+
+        if (is_key_pressed(262) && col < 10){
+            col++;
+        }
+
+        double now = get_time();
+        double delay = 0.6;
+
+        if (is_key_down(264)){
+            delay = 0.08;
+        }
+
+        if (is_key_pressed('R')){
+            row = 0;
+            col = 5;
+            lastFall = now;
+        }
+
+        if (now - lastFall >= delay){
+
+            if (row < 16){
+                row++;
+            }
+
+            lastFall = now;
+        }
+
+        drawBoard();
+        drawPiece(row, col);
     }
 
     return 0;
