@@ -34,16 +34,16 @@ int shapes[7][4][2] = {
 
 void drawCell(int row, int col, int colour){
     int y = 0;
-    while (y < 32){
+    while (y < 40){
         int x = 0;
-        while (x < 32){
+        while (x < 40){
             int shade = colour;
-            if (x == 0 || y == 0 || x == 31 || y == 31){
+            if (x == 0 || y == 0 || x == 39 || y == 39){
                 shade = 0;
             }
             int c = 0;
             while (c < 3){
-                img.pic[row*32+y][col*32+x][c] = colours[shade][c];
+                img.pic[24+row*40+y][24+col*40+x][c] = colours[shade][c];
                 c++;
             }
             x++;
@@ -159,18 +159,114 @@ int clearRows(){
     return cleared;
 }
 
+void box(int x, int y, int w, int h, int colour){
+    int r = 0;
+    while (r < h){
+        int c = 0;
+        while (c < w){
+            int k = 0;
+            while (k < 3){
+                img.pic[y+r][x+c][k] = colours[colour][k];
+                k++;
+            }
+            c++;
+        }
+        r++;
+    }
+}
+
+void label(int x, int y, const char word[], int size, int colour){
+    char font[36][5][6] = {
+        {".###.","#...#","#####","#...#","#...#"},
+        {"####.","#...#","####.","#...#","####."},
+        {".####","#....","#....","#....",".####"},
+        {"####.","#...#","#...#","#...#","####."},
+        {"#####","#....","####.","#....","#####"},
+        {"#####","#....","####.","#....","#...."},
+        {".####","#....","#.###","#...#",".###."},
+        {"#...#","#...#","#####","#...#","#...#"},
+        {"#####","..#..","..#..","..#..","#####"},
+        {"..###","...#.","...#.","#..#.",".##.."},
+        {"#...#","#..#.","###..","#..#.","#...#"},
+        {"#....","#....","#....","#....","#####"},
+        {"#...#","##.##","#.#.#","#...#","#...#"},
+        {"#...#","##..#","#.#.#","#..##","#...#"},
+        {".###.","#...#","#...#","#...#",".###."},
+        {"####.","#...#","####.","#....","#...."},
+        {".###.","#...#","#...#","#..#.",".##.#"},
+        {"####.","#...#","####.","#..#.","#...#"},
+        {".####","#....",".###.","....#","####."},
+        {"#####","..#..","..#..","..#..","..#.."},
+        {"#...#","#...#","#...#","#...#",".###."},
+        {"#...#","#...#","#...#",".#.#.","..#.."},
+        {"#...#","#...#","#.#.#","##.##","#...#"},
+        {"#...#",".#.#.","..#..",".#.#.","#...#"},
+        {"#...#",".#.#.","..#..","..#..","..#.."},
+        {"#####","...#.","..#..",".#...","#####"},
+        {".###.","#..##","#.#.#","##..#",".###."},
+        {"..#..",".##..","..#..","..#..",".###."},
+        {"####.","....#",".###.","#....","#####"},
+        {"####.","....#",".###.","....#","####."},
+        {"#..#.","#..#.","#####","...#.","...#."},
+        {"#####","#....","####.","....#","####."},
+        {".###.","#....","####.","#...#",".###."},
+        {"#####","....#","...#.","..#..",".#..."},
+        {".###.","#...#",".###.","#...#",".###."},
+        {".###.","#...#",".####","....#",".###."}
+    };
+
+    int i = 0;
+    while (word[i] != 0){
+        int index = word[i] - 'A';
+        if (word[i] >= '0' && word[i] <= '9') index = 26 + word[i] - '0';
+        if (index >= 0 && index < 36){
+            int r = 0;
+            while (r < 5){
+                int c = 0;
+                while (c < 5){
+                    if (font[index][r][c] == '#'){
+                        box(x+c*size, y+r*size, size, size, colour);
+                    }
+                    c++;
+                }
+                r++;
+            }
+        }
+        x += 6 * size;
+        i++;
+    }
+}
+
+void number(int x, int y, int value){
+    char digits[11] = {};
+    int i = 9;
+    digits[i] = '0' + value % 10;
+    value /= 10;
+    while (value > 0){
+        i--;
+        digits[i] = '0' + value % 10;
+        value /= 10;
+    }
+    int size = 6;
+    if (i < 4) size = 3;
+    label(x, y, digits + i, size, 3);
+}
+
 int main(){
-    img.W = 384;
-    img.H = 576;
+    img.W = 800;
+    img.H = 768;
     srand(time(0));
 
     int row = 0, col = 4, piece = 0;
+    int score = 0, lines = 0, level = 1;
+    int points[5] = {0,100,300,500,800};
+    bool started = false;
     bool spawn = true;
     bool gameOver = false;
     double lastFall = 0;
 
     while (true){
-        if (spawn){
+        if (started && spawn){
             piece = rand() % 7;
             int i = 0;
             while (i < 4){
@@ -188,17 +284,59 @@ int main(){
             }
         }
 
+        box(0, 0, 800, 768, 0);
         drawBoard();
-        if (!gameOver) drawPiece(row, col, piece);
+        if (started && !gameOver) drawPiece(row, col, piece);
+
+        box(528, 24, 248, 720, 1);
+        label(554, 60, "BLOCK", 7, 6);
+        label(554, 106, "BLOOM", 7, 4);
+        box(554, 170, 196, 3, 0);
+        label(554, 210, "SCORE", 4, 2);
+        number(554, 248, score);
+        label(554, 320, "LINES", 4, 2);
+        number(554, 358, lines);
+        label(554, 430, "LEVEL", 4, 2);
+        number(554, 468, level);
+        box(554, 540, 196, 3, 0);
+        label(554, 578, "UP ROTATE", 3, 5);
+        label(554, 614, "DOWN DROP", 3, 5);
+        label(554, 650, "R RESTART", 3, 5);
+        label(554, 686, "Q QUIT", 3, 5);
+
+        if (!started || gameOver){
+            box(60, 234, 408, 300, 4);
+            box(64, 238, 400, 292, 0);
+            if (gameOver) label(79, 279, "GAME OVER", 7, 6);
+            else label(102, 284, "BLOCK BLOOM", 5, 6);
+            box(144, 358, 240, 68, 5);
+            if (gameOver) label(177, 377, "RETRY", 6, 0);
+            else label(177, 377, "START", 6, 0);
+            box(144, 444, 240, 56, 1);
+            label(207, 460, "QUIT", 5, 6);
+        }
         if (!display(img, 60)) break;
 
-        if (is_key_pressed('Q')){
+        bool menu = !started || gameOver;
+        Position mouse = get_mouse_pos();
+        bool click = menu && is_mouse_left_pressed() &&
+                     mouse.x >= 144 && mouse.x < 384;
+        bool play = click && mouse.y >= 358 && mouse.y < 426;
+        bool quit = click && mouse.y >= 444 && mouse.y < 500;
+
+        if (quit || is_key_pressed('Q')){
             close_display();
             break;
         }
 
         double now = get_time();
-        if (is_key_pressed('R')){
+        if (play || (menu && is_key_pressed(257)) ||
+            (started && is_key_pressed('R'))){
+            started = true;
+            gameOver = false;
+            score = 0;
+            lines = 0;
+            level = 1;
             int i = 0;
             while (i < 18){
                 int j = 0;
@@ -213,13 +351,14 @@ int main(){
             continue;
         }
 
-        if (!gameOver){
+        if (started && !gameOver){
             if (is_key_pressed(263) && canMove(row, col-1, active)) col--;
             if (is_key_pressed(262) && canMove(row, col+1, active)) col++;
 
             if (is_key_pressed(265)) rotatePiece(row, col, piece);
 
-            double delay = 0.6;
+            double delay = 0.6 - (level - 1) * 0.05;
+            if (delay < 0.1) delay = 0.1;
             if (is_key_down(264)) delay = 0.08;
 
             if (now - lastFall >= delay){
@@ -229,9 +368,9 @@ int main(){
                 else{
                     lockPiece(row, col, piece);
                     int cleared = clearRows();
-                    if (cleared > 0){
-                        cout << "Rows cleared: " << cleared << endl;
-                    }
+                    score += points[cleared] * level;
+                    lines += cleared;
+                    level = 1 + lines / 10;
                     spawn = true;
                 }
                 lastFall = now;
