@@ -9,7 +9,13 @@ using namespace std;
 Picture img;
 int board[18][12] = {};
 
-int colours[10][3] = {
+int theme = 0;
+int style = 0;
+bool rainbow = false;
+int rainbowColours[4] = {6,3,5,2};
+
+int colours[4][10][3] = {{
+
     {35,31,58},    // Grid
     {55,49,82},    // Empty
     {147,225,245}, // Sky blue
@@ -20,7 +26,16 @@ int colours[10][3] = {
     {159,176,255}, // Periwinkle
     {255,192,140}, // Peach
     {135,124,177}  // Ghost
-};
+},{
+    {13,11,32},{38,27,63},{0,240,255},{255,249,47},{193,118,255},
+    {60,255,144},{255,89,189},{107,150,255},{255,139,40},{146,124,192}
+},{
+    {7,36,58},{14,62,88},{137,231,255},{255,228,161},{154,196,255},
+    {94,229,206},{255,158,150},{112,162,249},{190,245,166},{94,156,184}
+},{
+    {53,24,52},{84,42,68},{255,196,160},{255,227,139},{232,157,233},
+    {255,173,108},{255,143,163},{182,170,255},{161,224,212},{177,111,141}
+}};
 
 int active[4][2];
 int shapes[7][4][2] = {
@@ -44,7 +59,15 @@ void drawCell(int row, int col, int colour){
             }
             int c = 0;
             while (c < 3){
-                img.pic[24+row*40+y][24+col*40+x][c] = colours[shade][c];
+                int value = colours[theme][shade][c];
+                if (shade >= 2){
+                    if (style == 1 && (x < 5 || y < 5)) value = (value + 255) / 2;
+                    if (style == 1 && (x > 34 || y > 34)) value = value * 3 / 4;
+                    if (style == 2 && x >= 5 && x < 35 && y >= 5 && y < 35){
+                        value = colours[theme][1][c];
+                    }
+                }
+                img.pic[24+row*40+y][24+col*40+x][c] = value;
                 c++;
             }
             x++;
@@ -70,7 +93,9 @@ void drawPiece(int row, int col, int piece){
     while (i < 4){
         int r = row + active[i][0];
         int c = col + active[i][1];
-        drawCell(r, c, piece + 2);
+        int colour = piece + 2;
+        if (rainbow) colour = rainbowColours[i];
+        drawCell(r, c, colour);
         i++;
     }
 }
@@ -121,6 +146,7 @@ void lockPiece(int row, int col, int piece){
         int r = row + active[i][0];
         int c = col + active[i][1];
         board[r][c] = piece + 1;
+        if (rainbow) board[r][c] = rainbowColours[i] - 1;
         i++;
     }
 }
@@ -167,7 +193,7 @@ void box(int x, int y, int w, int h, int colour){
         while (c < w){
             int k = 0;
             while (k < 3){
-                img.pic[y+r][x+c][k] = colours[colour][k];
+                img.pic[y+r][x+c][k] = colours[theme][colour][k];
                 k++;
             }
             c++;
@@ -264,6 +290,13 @@ int main(){
     bool paused = false;
     double pauseTime = 0;
     int nextPiece = 0;
+    bool nextRainbow = false;
+    int best = 0;
+    int difficulty = 1;
+    double speeds[3] = {0.8, 0.6, 0.4};
+    const char themes[4][7] = {"PASTEL","NEON","OCEAN","SUNSET"};
+    const char modes[3][7] = {"EASY","MEDIUM","HARD"};
+    const char styles[3][8] = {"FLAT","GLOSSY","OUTLINE"};
     bool started = false;
     bool spawn = true;
     bool gameOver = false;
@@ -272,7 +305,9 @@ int main(){
     while (true){
         if (started && spawn){
             piece = nextPiece;
+            rainbow = nextRainbow;
             nextPiece = rand() % 7;
+            nextRainbow = rand() % 10 == 0;
             int i = 0;
             while (i < 4){
                 active[i][0] = shapes[piece][i][0];
@@ -311,12 +346,14 @@ int main(){
         label(554, 60, "BLOCK", 7, 6);
         label(554, 106, "BLOOM", 7, 4);
         box(554, 162, 196, 3, 0);
-        label(554, 188, "SCORE", 4, 2);
-        number(554, 220, score);
-        label(554, 270, "LINES", 4, 2);
-        number(554, 302, lines);
-        label(554, 352, "LEVEL", 4, 2);
-        number(554, 384, level);
+        label(554, 179, "SCORE", 4, 2);
+        number(554, 205, score);
+        label(554, 244, "LINES", 4, 2);
+        number(554, 270, lines);
+        label(554, 309, "LEVEL", 4, 2);
+        number(554, 335, level);
+        label(554, 374, "BEST", 4, 2);
+        number(554, 400, best);
         box(554, 437, 196, 3, 0);
         if (started && !gameOver){
             label(605, 462, "NEXT", 4, 2);
@@ -330,7 +367,11 @@ int main(){
             while (i < 4){
                 int x = left + shapes[nextPiece][i][1] * 28;
                 int y = top + shapes[nextPiece][i][0] * 28;
-                box(x, y, 26, 26, nextPiece + 2);
+                int colour = nextPiece + 2;
+                if (nextRainbow) colour = rainbowColours[i];
+                box(x, y, 26, 26, colour);
+                if (style == 1) box(x, y, 26, 3, 3);
+                if (style == 2) box(x+3, y+3, 20, 20, 1);
                 i++;
             }
             box(554, 580, 196, 54, 6);
@@ -359,24 +400,46 @@ int main(){
         label(554, 698, "Q QUIT", 3, 5);
 
         if (!started || gameOver){
-            box(60, 234, 408, 300, 4);
-            box(64, 238, 400, 292, 0);
-            if (gameOver) label(79, 279, "GAME OVER", 7, 6);
-            else label(102, 284, "BLOCK BLOOM", 5, 6);
-            box(144, 358, 240, 68, 5);
-            if (gameOver) label(177, 377, "RETRY", 6, 0);
-            else label(177, 377, "START", 6, 0);
-            box(144, 444, 240, 56, 1);
-            label(207, 460, "QUIT", 5, 6);
+            box(48, 88, 432, 592, 4);
+            box(52, 92, 424, 584, 0);
+            if (gameOver) label(79, 126, "GAME OVER", 7, 6);
+            else label(102, 128, "BLOCK BLOOM", 5, 6);
+            label(140, 190, "CLICK TO CHANGE", 3, 5);
+            int i = 0;
+            while (i < 3){
+                box(80, 230+i*72, 368, 56, 1);
+                i++;
+            }
+            label(96, 250, "THEME", 3, 2);
+            label(300, 250, themes[theme], 3, 3);
+            label(96, 322, "DIFFICULTY", 3, 2);
+            label(300, 322, modes[difficulty], 3, 3);
+            label(96, 394, "BLOCKS", 3, 2);
+            label(300, 394, styles[style], 3, 3);
+            i = 0;
+            while (i < 7){
+                drawCell(11, 2+i, i+2);
+                i++;
+            }
+            box(144, 532, 240, 60, 5);
+            if (gameOver) label(177, 547, "RETRY", 6, 0);
+            else label(177, 547, "START", 6, 0);
+            box(144, 606, 240, 48, 1);
+            label(218, 620, "QUIT", 4, 6);
         }
         if (!display(img, 60)) break;
 
         bool menu = !started || gameOver;
         Position mouse = get_mouse_pos();
+        if (menu && is_mouse_left_pressed() && mouse.x >= 80 && mouse.x < 448){
+            if (mouse.y >= 230 && mouse.y < 286) theme = (theme + 1) % 4;
+            if (mouse.y >= 302 && mouse.y < 358) difficulty = (difficulty + 1) % 3;
+            if (mouse.y >= 374 && mouse.y < 430) style = (style + 1) % 3;
+        }
         bool click = menu && is_mouse_left_pressed() &&
                      mouse.x >= 144 && mouse.x < 384;
-        bool play = click && mouse.y >= 358 && mouse.y < 426;
-        bool quit = click && mouse.y >= 444 && mouse.y < 500;
+        bool play = click && mouse.y >= 532 && mouse.y < 592;
+        bool quit = click && mouse.y >= 606 && mouse.y < 654;
 
         if (quit || is_key_pressed('Q')){
             close_display();
@@ -387,6 +450,7 @@ int main(){
         if (play || (menu && is_key_pressed(257)) ||
             (started && is_key_pressed('R'))){
             nextPiece = rand() % 7;
+            nextRainbow = rand() % 10 == 0;
             paused = false;
             started = true;
             gameOver = false;
@@ -424,7 +488,7 @@ int main(){
 
             if (is_key_pressed(265)) rotatePiece(row, col, piece);
 
-            double delay = 0.6 - (level - 1) * 0.05;
+            double delay = speeds[difficulty] - (level - 1) * 0.05;
             if (delay < 0.1) delay = 0.1;
             if (is_key_down(264)) delay = 0.08;
 
@@ -436,6 +500,8 @@ int main(){
                     lockPiece(row, col, piece);
                     int cleared = clearRows();
                     score += points[cleared] * level;
+                    if (rainbow) score += 50;
+                    if (score > best) best = score;
                     lines += cleared;
                     level = 1 + lines / 10;
                     spawn = true;
