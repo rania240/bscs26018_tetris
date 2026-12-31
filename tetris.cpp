@@ -9,7 +9,7 @@ using namespace std;
 Picture img;
 int board[18][12] = {};
 
-int colours[9][3] = {
+int colours[10][3] = {
     {35,31,58},    // Grid
     {55,49,82},    // Empty
     {147,225,245}, // Sky blue
@@ -18,7 +18,8 @@ int colours[9][3] = {
     {147,230,190}, // Mint
     {255,173,202}, // Pink
     {159,176,255}, // Periwinkle
-    {255,192,140}  // Peach
+    {255,192,140}, // Peach
+    {135,124,177}  // Ghost
 };
 
 int active[4][2];
@@ -260,6 +261,9 @@ int main(){
     int row = 0, col = 4, piece = 0;
     int score = 0, lines = 0, level = 1;
     int points[5] = {0,100,300,500,800};
+    bool paused = false;
+    double pauseTime = 0;
+    int nextPiece = 0;
     bool started = false;
     bool spawn = true;
     bool gameOver = false;
@@ -267,7 +271,8 @@ int main(){
 
     while (true){
         if (started && spawn){
-            piece = rand() % 7;
+            piece = nextPiece;
+            nextPiece = rand() % 7;
             int i = 0;
             while (i < 4){
                 active[i][0] = shapes[piece][i][0];
@@ -286,23 +291,72 @@ int main(){
 
         box(0, 0, 800, 768, 0);
         drawBoard();
-        if (started && !gameOver) drawPiece(row, col, piece);
+        if (started && !gameOver){
+            int ghostRow = row;
+            while (canMove(ghostRow + 1, col, active)){
+                ghostRow++;
+            }
+            int i = 0;
+            while (i < 4){
+                int x = 28 + (col + active[i][1]) * 40;
+                int y = 28 + (ghostRow + active[i][0]) * 40;
+                box(x, y, 32, 32, 9);
+                box(x+2, y+2, 28, 28, 1);
+                i++;
+            }
+            drawPiece(row, col, piece);
+        }
 
         box(528, 24, 248, 720, 1);
         label(554, 60, "BLOCK", 7, 6);
         label(554, 106, "BLOOM", 7, 4);
-        box(554, 170, 196, 3, 0);
-        label(554, 210, "SCORE", 4, 2);
-        number(554, 248, score);
-        label(554, 320, "LINES", 4, 2);
-        number(554, 358, lines);
-        label(554, 430, "LEVEL", 4, 2);
-        number(554, 468, level);
-        box(554, 540, 196, 3, 0);
-        label(554, 578, "UP ROTATE", 3, 5);
-        label(554, 614, "DOWN DROP", 3, 5);
-        label(554, 650, "R RESTART", 3, 5);
-        label(554, 686, "Q QUIT", 3, 5);
+        box(554, 162, 196, 3, 0);
+        label(554, 188, "SCORE", 4, 2);
+        number(554, 220, score);
+        label(554, 270, "LINES", 4, 2);
+        number(554, 302, lines);
+        label(554, 352, "LEVEL", 4, 2);
+        number(554, 384, level);
+        box(554, 437, 196, 3, 0);
+        if (started && !gameOver){
+            label(605, 462, "NEXT", 4, 2);
+            int left = 610, top = 502;
+            if (nextPiece == 1) left = 624;
+            if (nextPiece == 0){
+                left = 596;
+                top = 488;
+            }
+            int i = 0;
+            while (i < 4){
+                int x = left + shapes[nextPiece][i][1] * 28;
+                int y = top + shapes[nextPiece][i][0] * 28;
+                box(x, y, 26, 26, nextPiece + 2);
+                i++;
+            }
+            box(554, 580, 196, 54, 6);
+            if (paused){
+                int j = 0;
+                while (j < 16){
+                    box(580+j, 596+j*7/10, 1, 23-2*(j*7/10), 0);
+                    j++;
+                }
+                label(613, 600, "RESUME", 3, 0);
+                box(111, 338, 306, 92, 0);
+                label(142, 367, "PAUSED", 7, 6);
+            }
+            else{
+                box(580, 596, 6, 22, 0);
+                box(591, 596, 6, 22, 0);
+                label(613, 600, "PAUSE", 3, 0);
+            }
+        }
+        else{
+            label(554, 490, "UP ROTATE", 3, 5);
+            label(554, 536, "DOWN DROP", 3, 5);
+            label(554, 582, "P PAUSE", 3, 5);
+        }
+        label(554, 660, "R RESTART", 3, 5);
+        label(554, 698, "Q QUIT", 3, 5);
 
         if (!started || gameOver){
             box(60, 234, 408, 300, 4);
@@ -332,6 +386,8 @@ int main(){
         double now = get_time();
         if (play || (menu && is_key_pressed(257)) ||
             (started && is_key_pressed('R'))){
+            nextPiece = rand() % 7;
+            paused = false;
             started = true;
             gameOver = false;
             score = 0;
@@ -350,6 +406,17 @@ int main(){
             spawn = true;
             continue;
         }
+
+        bool pauseClick = is_mouse_left_pressed() &&
+                          mouse.x >= 554 && mouse.x < 750 &&
+                          mouse.y >= 580 && mouse.y < 634;
+        if (!menu && (pauseClick || is_key_pressed('P'))){
+            if (paused) lastFall += now - pauseTime;
+            else pauseTime = now;
+            paused = !paused;
+            continue;
+        }
+        if (paused) continue;
 
         if (started && !gameOver){
             if (is_key_pressed(263) && canMove(row, col-1, active)) col--;
